@@ -132,8 +132,16 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("error", "La contraseña debe tener al menos 6 caracteres.");
             return "redirect:/admin/dashboard";
         }
-        if (!List.of(Rol.INSTRUCTOR, Rol.RECEPCIONISTA).contains(rolNombre)) {
-            redirectAttributes.addFlashAttribute("error", "Solo se pueden crear empleados con rol Instructor o Recepcionista.");
+        if (!List.of(Rol.INSTRUCTOR, Rol.RECEPCIONISTA, Rol.ESTUDIANTE).contains(rolNombre)) {
+            redirectAttributes.addFlashAttribute("error", "El rol debe ser Instructor, Recepcionista o Estudiante.");
+            return "redirect:/admin/dashboard";
+        }
+        if (categoria != null && !AuthController.CATEGORIAS_LICENCIA.contains(categoria)) {
+            redirectAttributes.addFlashAttribute("error", "La categoría de licencia no es válida.");
+            return "redirect:/admin/dashboard";
+        }
+        if (Rol.INSTRUCTOR.equals(rolNombre) && categoria == null) {
+            redirectAttributes.addFlashAttribute("error", "Un instructor debe tener la categoría de licencia que enseña.");
             return "redirect:/admin/dashboard";
         }
         if (usuarioRepository.existsByEmail(correo)) {
@@ -147,7 +155,7 @@ public class AdminController {
         Usuario nuevo = new Usuario(nombre, correo, passwordEncoder.encode(password), categoria, rol);
         usuarioRepository.save(nuevo);
 
-        redirectAttributes.addFlashAttribute("exito", "Empleado " + nombre + " (" + rol.getEtiqueta() + ") creado correctamente.");
+        redirectAttributes.addFlashAttribute("exito", "Usuario " + nombre + " (" + rol.getEtiqueta() + ") creado correctamente.");
         return "redirect:/admin/dashboard";
     }
 

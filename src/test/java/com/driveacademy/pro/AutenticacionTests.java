@@ -60,8 +60,8 @@ class AutenticacionTests {
 
     private void crearSiNoExiste(String nombre, String email, String licencia, String rol) {
         if (!usuarioRepository.existsByEmail(email)) {
-            usuarioRepository.save(new Usuario(nombre, email, passwordEncoder.encode(CLAVE), licencia,
-                    rolRepository.findByNombre(rol).orElseThrow()));
+            Rol r = rolRepository.findByNombre(rol).orElseGet(() -> rolRepository.save(new Rol(rol)));
+            usuarioRepository.save(new Usuario(nombre, email, passwordEncoder.encode(CLAVE), licencia, r));
         }
     }
 

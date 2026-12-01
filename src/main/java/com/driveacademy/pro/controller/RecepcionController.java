@@ -21,11 +21,17 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/recepcion")
 public class RecepcionController {
+
+    private static final DateTimeFormatter FORMATO_INPUT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
     private final UsuarioRepository usuarioRepository;
     private final VehiculoRepository vehiculoRepository;
@@ -48,16 +54,24 @@ public class RecepcionController {
         List<Usuario> instructores = usuarioRepository.findByRolNombreOrderByNombreCompletoAsc(Rol.INSTRUCTOR);
         List<Vehiculo> vehiculosDisponibles = vehiculoRepository.findByEstadoOrderByMarcaAsc(Vehiculo.DISPONIBLE);
 
+        // Saldo de horas de cada estudiante: horas pagadas - horas de clases programadas o completadas.
+        Map<Long, Integer> saldos = new HashMap<>();
+        for (Usuario e : estudiantes) {
+            saldos.put(e.getId(), saldoHoras(e.getId()));
+        }
+
         model.addAttribute("usuario", usuarioActual(principal));
         model.addAttribute("totalEstudiantes", estudiantes.size());
         model.addAttribute("totalInstructores", instructores.size());
         model.addAttribute("totalVehiculosDisponibles", vehiculosDisponibles.size());
         model.addAttribute("totalRecaudado", pagoMatriculaRepository.sumarTotalRecaudado());
         model.addAttribute("estudiantes", estudiantes);
+        model.addAttribute("saldos", saldos);
         model.addAttribute("instructores", instructores);
         model.addAttribute("vehiculosDisponibles", vehiculosDisponibles);
         model.addAttribute("pagos", pagoMatriculaRepository.findAllByOrderByFechaPagoDesc());
         model.addAttribute("clases", clasePracticaRepository.findAllByOrderByFechaHoraDesc());
+        model.addAttribute("fechaMinima", LocalDateTime.now().plusMinutes(1).truncatedTo(ChronoUnit.MINUTES).format(FORMATO_INPUT));
         return "recepcion-dashboard";
     }
 
@@ -69,6 +83,7 @@ public class RecepcionController {
                               Principal principal,
                               RedirectAttributes redirectAttributes) {
         Usuario estudiante = usuarioRepository.findById(estudianteId).orElse(null);
+
         if (estudiante == null || !Rol.ESTUDIANTE.equals(estudiante.getRol().getNombre())) {
             redirectAttributes.addFlashAttribute("error", "Estudiante no válido.");
             return "redirect:/recepcion/dashboard";
@@ -84,7 +99,8 @@ public class RecepcionController {
         pagoMatriculaRepository.save(pago);
 
         redirectAttributes.addFlashAttribute("exito",
-                "Pago registrado para " + estudiante.getNombreCompleto() + " (" + horasIncluidas + " horas).");
+                "Pago registrado para " + estudiante.getNombreCompleto() + " (" + horasIncluidas + " horas). "
+                        + "Saldo actual: " + saldoHoras(estudiante.getId()) + " h.");
         return "redirect:/recepcion/dashboard";
     }
 
@@ -99,30 +115,9 @@ public class RecepcionController {
         Usuario instructor = usuarioRepository.findById(instructorId).orElse(null);
         Vehiculo vehiculo = vehiculoRepository.findById(vehiculoId).orElse(null);
 
-        if (estudiante == null || !Rol.ESTUDIANTE.equals(estudiante.getRol().getNombre())) {
-            redirectAttributes.addFlashAttribute("error", "Selecciona un estudiante válido.");
-            return "redirect:/recepcion/dashboard";
-        }
-        if (instructor == null || !Rol.INSTRUCTOR.equals(instructor.getRol().getNombre())) {
-            redirectAttributes.addFlashAttribute("error", "Selecciona un instructor válido.");
-            return "redirect:/recepcion/dashboard";
-        }
-        if (vehiculo == null || !Vehiculo.DISPONIBLE.equals(vehiculo.getEstado())) {
-            redirectAttributes.addFlashAttribute("error", "El vehículo seleccionado no está disponible.");
-            return "redirect:/recepcion/dashboard";
-        }
-        if (tema.isBlank()) {
-            redirectAttributes.addFlashAttribute("error", "Indica el tema de la clase práctica.");
-            return "redirect:/recepcion/dashboard";
-        }
-        if (clasePracticaRepository.existsByVehiculoIdAndFechaHoraAndEstado(vehiculoId, fechaHora, ClasePractica.PROGRAMADA)) {
-            redirectAttributes.addFlashAttribute("error",
-                    "El vehículo " + vehiculo.getPlaca() + " ya tiene una clase programada en esa fecha y hora.");
-            return "redirect:/recepcion/dashboard";
-        }
-        if (clasePracticaRepository.existsByInstructorIdAndFechaHoraAndEstado(instructorId, fechaHora, ClasePractica.PROGRAMADA)) {
-            redirectAttributes.addFlashAttribute("error",
-                    "El instructor " + instructor.getNombreCompleto() + " ya tiene una clase programada en esa fecha y hora.");
+        String error = validarClase(estudiante, instructor, vehiculo, fechaHora, tema);
+        if (error != null) {
+            redirectAttributes.addFlashAttribute("error", error);
             return "redirect:/recepcion/dashboard";
         }
 
@@ -130,6 +125,57 @@ public class RecepcionController {
         redirectAttributes.addFlashAttribute("exito",
                 "Clase asignada a " + estudiante.getNombreCompleto() + " con " + instructor.getNombreCompleto() + ".");
         return "redirect:/recepcion/dashboard";
+    }
+
+    /**
+     * Reglas para asignar una clase. Devuelve el mensaje de error, o null si la clase es válida.
+     * (Mismas reglas que en EstudianteController#agendarClase.)
+     */
+    private String validarClase(Usuario estudiante, Usuario instructor, Vehiculo vehiculo,
+                                LocalDateTime fechaHora, String tema) {
+        if (estudiante == null || !Rol.ESTUDIANTE.equals(estudiante.getRol().getNombre())) {
+            return "Selecciona un estudiante válido.";
+        }
+        if (instructor == null || !Rol.INSTRUCTOR.equals(instructor.getRol().getNombre())) {
+            return "Selecciona un instructor válido.";
+        }
+        if (vehiculo == null || !Vehiculo.DISPONIBLE.equals(vehiculo.getEstado())) {
+            return "El vehículo seleccionado no está disponible.";
+        }
+        if (tema == null || tema.isBlank()) {
+            return "Indica el tema de la clase práctica.";
+        }
+        if (!fechaHora.isAfter(LocalDateTime.now())) {
+            return "La fecha y hora de la clase debe ser posterior al momento actual.";
+        }
+        String categoria = estudiante.getLicenciaCategoria();
+        if (categoria != null && !categoria.equals(instructor.getLicenciaCategoria())) {
+            return "El instructor " + instructor.getNombreCompleto() + " no enseña la categoría "
+                    + categoria + " de " + estudiante.getNombreCompleto() + ".";
+        }
+        if (saldoHoras(estudiante.getId()) < ClasePractica.DURACION_HORAS) {
+            return estudiante.getNombreCompleto() + " no tiene horas disponibles. Registra primero un pago.";
+        }
+
+        LocalDateTime desde = fechaHora.minusHours(ClasePractica.DURACION_HORAS);
+        LocalDateTime hasta = fechaHora.plusHours(ClasePractica.DURACION_HORAS);
+        if (clasePracticaRepository.vehiculoOcupado(vehiculo.getId(), desde, hasta)) {
+            return "El vehículo " + vehiculo.getPlaca() + " ya tiene una clase en ese horario.";
+        }
+        if (clasePracticaRepository.instructorOcupado(instructor.getId(), desde, hasta)) {
+            return "El instructor " + instructor.getNombreCompleto() + " ya tiene una clase en ese horario.";
+        }
+        if (clasePracticaRepository.estudianteOcupado(estudiante.getId(), desde, hasta)) {
+            return estudiante.getNombreCompleto() + " ya tiene otra clase en ese horario.";
+        }
+        return null;
+    }
+
+    private int saldoHoras(Long estudianteId) {
+        int pagadas = pagoMatriculaRepository.sumarHorasPorEstudiante(estudianteId);
+        long clases = clasePracticaRepository.countByEstudianteIdAndEstadoIn(
+                estudianteId, List.of(ClasePractica.PROGRAMADA, ClasePractica.COMPLETADA));
+        return pagadas - (int) clases * ClasePractica.DURACION_HORAS;
     }
 
     private Usuario usuarioActual(Principal principal) {

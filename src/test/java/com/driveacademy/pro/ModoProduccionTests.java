@@ -2,6 +2,7 @@ package com.driveacademy.pro;
 
 import com.driveacademy.pro.config.DataInitializer;
 import com.driveacademy.pro.model.Usuario;
+import com.driveacademy.pro.repository.RolRepository;
 import com.driveacademy.pro.repository.UsuarioRepository;
 import com.driveacademy.pro.repository.VehiculoRepository;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,9 @@ class ModoProduccionTests {
     private VehiculoRepository vehiculoRepository;
 
     @Autowired
+    private RolRepository rolRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -43,7 +47,12 @@ class ModoProduccionTests {
         assertThat(passwordEncoder.matches("ClaveSegura_2026", admin.getPassword())).isTrue();
         assertThat(usuarioRepository.findByEmail("instructor@driveacademy.com")).isEmpty();
         assertThat(usuarioRepository.findByEmail("estudiante@driveacademy.com")).isEmpty();
-        assertThat(vehiculoRepository.count()).isEqualTo(3);
+    }
+
+    @Test
+    void noSePrecarganVehiculosNiOtrosRoles() {
+        assertThat(vehiculoRepository.count()).isZero();
+        assertThat(rolRepository.findAll()).extracting("nombre").containsExactly("ROLE_ADMIN");
     }
 
     @Test

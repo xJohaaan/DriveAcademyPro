@@ -20,6 +20,9 @@ public class ClasePractica {
     public static final String COMPLETADA = "COMPLETADA";
     public static final String CANCELADA = "CANCELADA";
 
+    /** Cada clase práctica dura 1 hora y descuenta 1 hora del saldo del estudiante. */
+    public static final int DURACION_HORAS = 1;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

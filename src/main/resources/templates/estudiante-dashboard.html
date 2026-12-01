@@ -77,8 +77,9 @@
                 <div class="stat-hint" th:unless="${usuario.licenciaCategoria == null}">Categoría seleccionada</div>
             </div>
             <div class="neu-card stat">
-                <div class="stat-label">Horas pagadas</div>
-                <div class="stat-value" th:text="${horasPagadas}">0</div>
+                <div class="stat-label">Horas disponibles</div>
+                <div class="stat-value" th:text="${saldoHoras + ' h'}">0 h</div>
+                <div class="stat-hint" th:text="${horasPagadas + ' pagadas · ' + horasUsadas + ' usadas o agendadas'}">0 pagadas · 0 usadas</div>
             </div>
             <div class="neu-card stat">
                 <div class="stat-label">Mis clases</div>
@@ -93,7 +94,14 @@
         <section class="neu-card" id="agendar">
             <div class="section-title">
                 <h3>Agendar clase práctica</h3>
-                <span>Validamos disponibilidad de instructor y vehículo</span>
+                <span>Cada clase dura 1 hora y descuenta 1 hora de tu saldo</span>
+            </div>
+            <div class="neu-alert error" th:if="${saldoHoras < 1}">
+                No tienes horas disponibles. Solicita en recepción un paquete de horas para poder agendar.
+            </div>
+            <div class="neu-alert error" th:if="${#lists.isEmpty(instructores)}"
+                 th:text="${usuario.licenciaCategoria != null ? 'Aún no hay instructores registrados para la categoría ' + usuario.licenciaCategoria + '.' : 'Aún no hay instructores registrados.'}">
+                Aún no hay instructores.
             </div>
             <form th:action="@{/estudiante/clases/agendar}" method="post" class="form-grid">
                 <div class="form-group">
@@ -112,7 +120,7 @@
                 </div>
                 <div class="form-group">
                     <label for="fechaHora">Fecha y hora</label>
-                    <input class="neu-input" type="datetime-local" id="fechaHora" name="fechaHora" required>
+                    <input class="neu-input" type="datetime-local" id="fechaHora" name="fechaHora" th:min="${fechaMinima}" required>
                 </div>
                 <div class="form-group">
                     <label for="tema">Tema de práctica</label>

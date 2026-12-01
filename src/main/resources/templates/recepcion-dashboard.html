@@ -97,7 +97,8 @@
                     <div class="form-group">
                         <label for="pagoEstudiante">Estudiante</label>
                         <select class="neu-input" id="pagoEstudiante" name="estudianteId" required>
-                            <option th:each="e : ${estudiantes}" th:value="${e.id}" th:text="${e.nombreCompleto + ' (' + e.email + ')'}"></option>
+                            <option th:each="e : ${estudiantes}" th:value="${e.id}"
+                                    th:text="${e.nombreCompleto + ' (' + e.email + ') · saldo ' + saldos[e.id] + ' h'}"></option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -121,19 +122,21 @@
             <section class="neu-card">
                 <div class="section-title">
                     <h3>Asignar clase práctica</h3>
-                    <span>Validación de disponibilidad</span>
+                    <span>1 hora por clase · se valida saldo, categoría y cruces</span>
                 </div>
                 <form th:action="@{/recepcion/clases/asignar}" method="post" class="form-grid">
                     <div class="form-group">
                         <label for="claseEstudiante">Estudiante</label>
                         <select class="neu-input" id="claseEstudiante" name="estudianteId" required>
-                            <option th:each="e : ${estudiantes}" th:value="${e.id}" th:text="${e.nombreCompleto}"></option>
+                            <option th:each="e : ${estudiantes}" th:value="${e.id}"
+                                    th:text="${e.nombreCompleto + (e.licenciaCategoria != null ? ' · ' + e.licenciaCategoria : '') + ' · saldo ' + saldos[e.id] + ' h'}"></option>
                         </select>
                     </div>
                     <div class="form-group">
                         <label for="claseInstructor">Instructor</label>
                         <select class="neu-input" id="claseInstructor" name="instructorId" required>
-                            <option th:each="i : ${instructores}" th:value="${i.id}" th:text="${i.nombreCompleto}"></option>
+                            <option th:each="i : ${instructores}" th:value="${i.id}"
+                                    th:text="${i.nombreCompleto + (i.licenciaCategoria != null ? ' · ' + i.licenciaCategoria : '')}"></option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -145,7 +148,7 @@
                     </div>
                     <div class="form-group">
                         <label for="fechaHora">Fecha y hora</label>
-                        <input class="neu-input" type="datetime-local" id="fechaHora" name="fechaHora" required>
+                        <input class="neu-input" type="datetime-local" id="fechaHora" name="fechaHora" th:min="${fechaMinima}" required>
                     </div>
                     <div class="form-group">
                         <label for="tema">Tema de la clase</label>

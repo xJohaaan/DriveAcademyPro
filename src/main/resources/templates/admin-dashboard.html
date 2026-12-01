@@ -127,8 +127,8 @@
 
             <section class="neu-card">
                 <div class="section-title">
-                    <h3>Registrar empleado</h3>
-                    <span>Instructor o Recepcionista</span>
+                    <h3>Registrar usuario</h3>
+                    <span>Instructor, Recepcionista o Estudiante</span>
                 </div>
                 <form th:action="@{/admin/usuarios/guardar}" method="post" class="form-grid">
                     <div class="form-group">
@@ -148,17 +148,18 @@
                         <select class="neu-input" id="rolNombre" name="rolNombre" required>
                             <option value="ROLE_INSTRUCTOR">Instructor</option>
                             <option value="ROLE_RECEPCIONISTA">Recepcionista</option>
+                            <option value="ROLE_ESTUDIANTE">Estudiante</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="licenciaCategoria">Categoría licencia (opcional)</label>
+                        <label for="licenciaCategoria">Categoría licencia (obligatoria para instructores)</label>
                         <select class="neu-input" id="licenciaCategoria" name="licenciaCategoria">
-                            <option value="">No aplica</option>
+                            <option value="">No aplica / sin definir</option>
                             <option th:each="cat : ${categorias}" th:value="${cat}" th:text="${cat}"></option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <button type="submit" class="neu-btn primary block">Crear empleado</button>
+                        <button type="submit" class="neu-btn primary block">Crear usuario</button>
                     </div>
                 </form>
             </section>

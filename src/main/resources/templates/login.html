@@ -44,35 +44,10 @@
             <button type="submit" class="neu-btn primary block">Iniciar sesión</button>
         </form>
 
-        <div class="divider">Acceso rápido de prueba</div>
-
-        <div class="quick-grid">
-            <button type="button" class="neu-btn quick-btn"
-                    data-demo-email="admin@driveacademy.com" data-accent="#8b5cf6">
-                <span class="dot" style="background:#8b5cf6"></span> Admin
-            </button>
-            <button type="button" class="neu-btn quick-btn"
-                    data-demo-email="instructor@driveacademy.com" data-accent="#10b981">
-                <span class="dot" style="background:#10b981"></span> Instructor
-            </button>
-            <button type="button" class="neu-btn quick-btn"
-                    data-demo-email="recepcion@driveacademy.com" data-accent="#f59e0b">
-                <span class="dot" style="background:#f59e0b"></span> Recepción
-            </button>
-            <button type="button" class="neu-btn quick-btn"
-                    data-demo-email="estudiante@driveacademy.com" data-accent="#38bdf8">
-                <span class="dot" style="background:#38bdf8"></span> Estudiante
-            </button>
-        </div>
-        <p class="auth-footer" style="margin-top:14px;font-size:12px">
-            Un clic rellena los datos · doble clic entra directamente
-        </p>
-
         <p class="auth-footer">
             ¿Eres nuevo? <a th:href="@{/registro}">Crea tu cuenta de estudiante</a>
         </p>
     </section>
 </main>
-<script th:src="@{/js/login.js}"></script>
 </body>
 </html>

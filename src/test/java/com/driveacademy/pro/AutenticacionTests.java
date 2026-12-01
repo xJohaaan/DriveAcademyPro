@@ -1,15 +1,22 @@
 package com.driveacademy.pro;
 
+import com.driveacademy.pro.model.Rol;
 import com.driveacademy.pro.model.Usuario;
+import com.driveacademy.pro.repository.RolRepository;
 import com.driveacademy.pro.repository.UsuarioRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.test.context.support.TestExecutionEvent;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -18,11 +25,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.hamcrest.Matchers.containsString;
 
+/**
+ * El sistema ya no precarga usuarios de prueba: solo el administrador definido en
+ * app.admin.* (ver src/test/resources/application.properties). Las cuentas de los
+ * demás roles se crean aquí antes de cada prueba.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 class AutenticacionTests {
+
+    static final String ADMIN_EMAIL = "admin@driveacademy.com";
+    static final String ADMIN_CLAVE = "AdminTest_2026";
+    static final String CLAVE = "Clave_2026";
 
     @Autowired
     private MockMvc mvc;
@@ -30,21 +45,41 @@ class AutenticacionTests {
     @Autowired
     private UsuarioRepository usuarioRepository;
 
+    @Autowired
+    private RolRepository rolRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @BeforeEach
+    void crearCuentasDeLosRoles() {
+        crearSiNoExiste("Carlos Instructor", "instructor@test.com", "C1", Rol.INSTRUCTOR);
+        crearSiNoExiste("Laura Recepción", "recepcion@test.com", null, Rol.RECEPCIONISTA);
+        crearSiNoExiste("Andrés Estudiante", "estudiante@test.com", "B1", Rol.ESTUDIANTE);
+    }
+
+    private void crearSiNoExiste(String nombre, String email, String licencia, String rol) {
+        if (!usuarioRepository.existsByEmail(email)) {
+            usuarioRepository.save(new Usuario(nombre, email, passwordEncoder.encode(CLAVE), licencia,
+                    rolRepository.findByNombre(rol).orElseThrow()));
+        }
+    }
+
     @Test
     void cadaRolEsRedirigidoASuDashboard() throws Exception {
-        mvc.perform(formLogin("/login").userParameter("email").user("admin@driveacademy.com").password("123456"))
+        mvc.perform(formLogin("/login").userParameter("email").user(ADMIN_EMAIL).password(ADMIN_CLAVE))
                 .andExpect(redirectedUrl("/admin/dashboard"));
-        mvc.perform(formLogin("/login").userParameter("email").user("instructor@driveacademy.com").password("123456"))
+        mvc.perform(formLogin("/login").userParameter("email").user("instructor@test.com").password(CLAVE))
                 .andExpect(redirectedUrl("/instructor/dashboard"));
-        mvc.perform(formLogin("/login").userParameter("email").user("recepcion@driveacademy.com").password("123456"))
+        mvc.perform(formLogin("/login").userParameter("email").user("recepcion@test.com").password(CLAVE))
                 .andExpect(redirectedUrl("/recepcion/dashboard"));
-        mvc.perform(formLogin("/login").userParameter("email").user("estudiante@driveacademy.com").password("123456"))
+        mvc.perform(formLogin("/login").userParameter("email").user("estudiante@test.com").password(CLAVE))
                 .andExpect(redirectedUrl("/estudiante/dashboard"));
     }
 
     @Test
     void contrasenaIncorrectaVuelveAlLoginConError() throws Exception {
-        mvc.perform(formLogin("/login").userParameter("email").user("admin@driveacademy.com").password("mala"))
+        mvc.perform(formLogin("/login").userParameter("email").user(ADMIN_EMAIL).password("mala"))
                 .andExpect(redirectedUrl("/login?error"));
     }
 
@@ -62,14 +97,22 @@ class AutenticacionTests {
                 .andExpect(content().string(containsString("Iniciar sesión")))
                 .andExpect(content().string(containsString("/login")));
         mvc.perform(get("/login")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Acceso rápido de prueba")));
+                .andExpect(content().string(containsString("Crea tu cuenta de estudiante")));
         mvc.perform(get("/registro")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Registro de nuevos estudiantes")));
         mvc.perform(get("/css/neumorphism.css")).andExpect(status().isOk());
     }
 
     @Test
-    @WithUserDetails("admin@driveacademy.com")
+    void elLoginNoMuestraUsuariosDePrueba() throws Exception {
+        mvc.perform(get("/login")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Acceso rápido"))))
+                .andExpect(content().string(not(containsString("@driveacademy.com"))))
+                .andExpect(content().string(not(containsString("login.js"))));
+    }
+
+    @Test
+    @WithUserDetails(value = ADMIN_EMAIL, setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void adminVeSuDashboard() throws Exception {
         mvc.perform(get("/admin/dashboard")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Administrador General")))
@@ -77,21 +120,21 @@ class AutenticacionTests {
     }
 
     @Test
-    @WithUserDetails("instructor@driveacademy.com")
+    @WithUserDetails(value = "instructor@test.com", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void instructorVeSuDashboard() throws Exception {
         mvc.perform(get("/instructor/dashboard")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Carlos Instructor")));
     }
 
     @Test
-    @WithUserDetails("recepcion@driveacademy.com")
+    @WithUserDetails(value = "recepcion@test.com", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void recepcionVeSuDashboard() throws Exception {
         mvc.perform(get("/recepcion/dashboard")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Historial de pagos")));
     }
 
     @Test
-    @WithUserDetails("estudiante@driveacademy.com")
+    @WithUserDetails(value = "estudiante@test.com", setupBefore = TestExecutionEvent.TEST_EXECUTION)
     void estudianteVeSuDashboardYNoElDeAdmin() throws Exception {
         mvc.perform(get("/estudiante/dashboard")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Andrés Estudiante")));
@@ -121,7 +164,7 @@ class AutenticacionTests {
     void registroRechazaEmailDuplicado() throws Exception {
         mvc.perform(post("/registro").with(csrf())
                         .param("nombreCompleto", "Otro Admin")
-                        .param("email", "admin@driveacademy.com")
+                        .param("email", ADMIN_EMAIL)
                         .param("password", "123456"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Ya existe una cuenta")));

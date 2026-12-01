@@ -100,7 +100,7 @@ class AutenticacionTests {
                 .andExpect(content().string(containsString("Crea tu cuenta de estudiante")));
         mvc.perform(get("/registro")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Registro de nuevos estudiantes")));
-        mvc.perform(get("/css/neumorphism.css")).andExpect(status().isOk());
+        mvc.perform(get("/css/glass.css")).andExpect(status().isOk());
     }
 
     @Test

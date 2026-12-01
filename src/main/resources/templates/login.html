@@ -28,6 +28,7 @@
 
         <div class="neu-alert error" th:if="${param.error}">Email o contraseña incorrectos.</div>
         <div class="neu-alert success" th:if="${param.logout}">Has cerrado sesión correctamente.</div>
+        <div class="neu-alert error" th:if="${param.expirado}">Tu sesión expiró. Inicia sesión de nuevo.</div>
         <div class="neu-alert success" th:if="${param.registrado}">Cuenta creada. Ya puedes iniciar sesión.</div>
 
         <form id="login-form" th:action="@{/login}" method="post">

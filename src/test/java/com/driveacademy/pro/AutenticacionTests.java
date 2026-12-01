@@ -144,6 +144,21 @@ class AutenticacionTests {
     }
 
     @Test
+    void cerrarSesionFuncionaAunqueLaSesionHayaExpirado() throws Exception {
+        // Sin token CSRF (formulario abierto antes de que la sesión venciera).
+        mvc.perform(post("/logout"))
+                .andExpect(redirectedUrl("/login?logout"));
+    }
+
+    @Test
+    void formularioConSesionVencidaVuelveAlLogin() throws Exception {
+        mvc.perform(post("/estudiante/clases/agendar").param("tema", "x"))
+                .andExpect(redirectedUrl("/login?expirado"));
+        mvc.perform(get("/login?expirado")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tu sesión expiró")));
+    }
+
+    @Test
     void registroCreaUnEstudianteQuePuedeIniciarSesion() throws Exception {
         mvc.perform(post("/registro").with(csrf())
                         .param("nombreCompleto", "María López")

@@ -11,6 +11,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.csrf.CsrfException;
 
 @Configuration
 @EnableWebSecurity
@@ -39,6 +41,9 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    CustomSuccessHandler customSuccessHandler) throws Exception {
+        AccessDeniedHandlerImpl paginaAccesoDenegado = new AccessDeniedHandlerImpl();
+        paginaAccesoDenegado.setErrorPage("/acceso-denegado");
+
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/login", "/registro", "/css/**", "/js/**",
@@ -62,7 +67,17 @@ public class SecurityConfig {
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID")
                         .permitAll())
-                .exceptionHandling(ex -> ex.accessDeniedPage("/acceso-denegado"));
+                // Cerrar sesión no necesita token CSRF: si la sesión ya expiró, el token
+                // del formulario es viejo y el botón fallaba.
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/logout"))
+                .exceptionHandling(ex -> ex.accessDeniedHandler((request, response, denegado) -> {
+                    if (denegado instanceof CsrfException) {
+                        // Formulario enviado con una sesión vencida (inactividad o redeploy).
+                        response.sendRedirect(request.getContextPath() + "/login?expirado");
+                    } else {
+                        paginaAccesoDenegado.handle(request, response, denegado);
+                    }
+                }));
 
         return http.build();
     }
